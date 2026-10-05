@@ -13,7 +13,7 @@ Aufgebaut als schlanke statische Seite (nginx) + kleines Node-Backend für das K
 │   ├── Dockerfile
 │   ├── nginx.conf          # serviert Seite + Reverse-Proxy /api/ → api:3000
 │   └── public/             # alle Inhalte: HTML, CSS, JS, Assets
-│       ├── index.html              # Startseite (alle Sektionen)
+│       ├── index.html              # Onepager: alle Sektionen inkl. Über uns, Dokumente, Kontakt
 │       ├── impressum.html
 │       ├── datenschutz.html
 │       ├── css/ js/ assets/ downloads/
@@ -25,7 +25,7 @@ Aufgebaut als schlanke statische Seite (nginx) + kleines Node-Backend für das K
 
 ## Inhalte der Seite
 
-Startseite mit: Hero/Öffnungszeiten · Kraftstoffe (Super E5, Diesel B7, Super Plus, Premium Diesel B0 inkl. Vorteile) · Preis-Link zu clever-tanken · Zahlungsmethoden · Serviceleistungen · Über uns (mit Luftbild-Platzhalter) · Downloads (Transponder) · Kontaktformular + Google-Maps-Einbindung. Dazu **Impressum** und **Datenschutzerklärung** als eigene Seiten, plus Cookie-Hinweis.
+Eine durchgehende Startseite (Onepager) mit: Hero · Kraftstoffe · Preis-Link zu clever-tanken · Zahlungsmethoden · Serviceleistungen · Über uns (Geschichte + Bildergalerie) · Dokumente/Transponder (Downloads) · Kontakt (Formular + Google-Maps-Einbindung). Dazu **Impressum** und **Datenschutzerklärung** als eigene Seiten, plus Cookie-Hinweis. Die früheren Unterseiten `/ueber-uns`, `/dokumente`, `/kontakt` leiten per 301 auf die Abschnitte um.
 
 ## Schnellstart (auf dem Raspberry Pi 5)
 
@@ -60,8 +60,10 @@ Updates später: Code pushen, dann in Portainer **„Pull and redeploy"** (oder 
 ### Kontaktformular (Pflicht für den Mailversand)
 Trage in `.env` die Zugangsdaten des Postfachs ein (Vorlage: `.env.example`):
 `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `MAIL_TO`.
-Ohne gültige SMTP-Daten zeigt das Formular eine Fehlermeldung an; die restliche Seite funktioniert normal.
-Test: `curl http://<pi-ip>:8080/api/health` → `{"status":"ok"}`.
+Das Formular erscheint auf der Website erst, wenn sich die API erfolgreich am SMTP-Server angemeldet hat. Ohne gültige SMTP-Daten sieht man stattdessen die Buttons „E-Mail schreiben“ und Telefon – die Seite bleibt also nie mit einem kaputten Formular online.
+Test: `curl http://<pi-ip>:8080/api/health` → `{"status":"ok","mail":true}` (`mail:false` = SMTP-Daten fehlen/falsch, siehe `docker compose logs api`).
+
+**Wichtig:** Das Formular überträgt persönliche Daten – die Seite muss deshalb per **HTTPS** erreichbar sein (z. B. über den Reverse-Proxy auf dem Pi). Die Datenschutzerklärung geht davon aus.
 
 ### Port ändern
 In `docker-compose.yml` unter `web` → `ports` den Host-Port `8080` anpassen. Läuft auf dem Pi schon ein Reverse-Proxy (Traefik/Caddy/NPM) für HTTPS, einfach dort die Domain `tankstelle-stettner.de` auf diesen Container zeigen lassen.

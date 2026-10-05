@@ -3,7 +3,8 @@
    - Mobile-Navigation
    - Cookie-Hinweis (nur technisch notwendige Cookies)
    - Google-Maps-Consent (Opt-in, IP geht erst nach Klick an Google)
-   - Kontaktformular (POST an /api/contact)
+   - Kontaktformular (POST an /api/contact; nur sichtbar, wenn die API
+     meldet, dass der Mailversand eingerichtet ist – sonst E-Mail/Telefon)
    ========================================================= */
 (function () {
   "use strict";
@@ -79,6 +80,7 @@
 
   /* ---------- Kontaktformular ---------- */
   var form = document.getElementById("contactForm");
+  var fallback = document.getElementById("contactFallback");
   var status = document.getElementById("formStatus");
   var submitBtn = document.getElementById("cf-submit");
 
@@ -86,6 +88,20 @@
     if (!status) return;
     status.textContent = msg;
     status.className = "form-status" + (type ? " " + type : "");
+  }
+
+  // Formular erst einblenden, wenn der Server den Mailversand bestätigt.
+  // Ohne API (z. B. lokale Vorschau) bleibt der E-Mail/Telefon-Block stehen.
+  if (form && window.fetch) {
+    fetch("/api/health", { cache: "no-store" })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (data) {
+        if (data && data.mail) {
+          form.hidden = false;
+          if (fallback) fallback.hidden = true;
+        }
+      })
+      .catch(function () {});
   }
 
   if (form) {
@@ -98,12 +114,13 @@
         return;
       }
 
+      var f = form.elements;
       var payload = {
-        name: form.name.value.trim(),
-        email: form.email.value.trim(),
-        phone: form.phone.value.trim(),
-        message: form.message.value.trim(),
-        website: form.website.value.trim() // Honeypot
+        name: f["name"].value.trim(),
+        email: f["email"].value.trim(),
+        phone: f["phone"].value.trim(),
+        message: f["message"].value.trim(),
+        website: f["website"].value.trim() // Honeypot
       };
 
       submitBtn.disabled = true;

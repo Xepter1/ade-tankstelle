@@ -13,7 +13,9 @@ const rateLimit = require("express-rate-limit");
 const nodemailer = require("nodemailer");
 
 const app = express();
-app.set("trust proxy", 1); // hinter nginx-Reverse-Proxy
+// Hinter nginx (und ggf. einem weiteren Proxy im LAN): private Proxy-Adressen
+// überspringen, damit die Anfrage-Begrenzung die echte Besucher-IP nutzt.
+app.set("trust proxy", "loopback, linklocal, uniquelocal");
 app.use(express.json({ limit: "16kb" }));
 
 const PORT = process.env.PORT || 3000;
@@ -26,7 +28,9 @@ const SMTP_PASS = process.env.SMTP_PASS;
 const MAIL_FROM = process.env.MAIL_FROM || SMTP_USER;
 const MAIL_TO = process.env.MAIL_TO || "info@tankstelle-stettner.de";
 
-if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
+const SMTP_CONFIGURED = Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS);
+
+if (!SMTP_CONFIGURED) {
   console.warn(
     "[WARN] SMTP-Konfiguration unvollständig (SMTP_HOST/SMTP_USER/SMTP_PASS). " +
       "Das Kontaktformular kann erst Mails versenden, wenn diese Variablen gesetzt sind."
@@ -39,6 +43,22 @@ const transporter = nodemailer.createTransport({
   secure: SMTP_SECURE, // true für Port 465, false für 587 (STARTTLS)
   auth: SMTP_USER ? { user: SMTP_USER, pass: SMTP_PASS } : undefined
 });
+
+// Mailversand gilt erst als bereit, wenn der SMTP-Login geklappt hat.
+// Erst dann blendet die Website das Formular ein (siehe /api/health).
+let mailReady = false;
+function verifySmtp() {
+  if (!SMTP_CONFIGURED || mailReady) return;
+  transporter
+    .verify()
+    .then(() => {
+      mailReady = true;
+      console.log("SMTP-Verbindung ok – Kontaktformular ist aktiv.");
+    })
+    .catch((err) => console.error("[ERROR] SMTP-Verbindung fehlgeschlagen:", err.message));
+}
+verifySmtp();
+setInterval(verifySmtp, 10 * 60 * 1000);
 
 // Spam-Schutz: max. 5 Anfragen pro 10 Minuten je IP
 const contactLimiter = rateLimit({
@@ -60,7 +80,7 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
-app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+app.get("/api/health", (_req, res) => res.json({ status: "ok", mail: mailReady }));
 
 app.post("/api/contact", contactLimiter, async (req, res) => {
   const body = req.body || {};
@@ -73,6 +93,12 @@ app.post("/api/contact", contactLimiter, async (req, res) => {
   // Honeypot: ausgefüllt = Bot -> still erfolgreich tun, aber nichts senden
   if (honeypot) {
     return res.json({ success: true });
+  }
+
+  if (!mailReady) {
+    return res
+      .status(503)
+      .json({ success: false, error: "Das Kontaktformular ist derzeit nicht verfügbar. Bitte rufen Sie uns an oder schreiben Sie eine E-Mail." });
   }
 
   if (!name || !email || !message) {
