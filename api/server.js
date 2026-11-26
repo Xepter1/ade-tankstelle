@@ -82,11 +82,15 @@ function escapeHtml(str) {
 
 app.get("/api/health", (_req, res) => res.json({ status: "ok", mail: mailReady }));
 
+// Einzeilige Felder: Zeilenumbrüche entfernen, damit niemand über Name/E-Mail
+// zusätzliche Mail-Header (z. B. "Bcc:") einschleusen kann.
+const singleLine = (value) => String(value || "").replace(/[\r\n]+/g, " ").trim();
+
 app.post("/api/contact", contactLimiter, async (req, res) => {
   const body = req.body || {};
-  const name = String(body.name || "").trim();
-  const email = String(body.email || "").trim();
-  const phone = String(body.phone || "").trim();
+  const name = singleLine(body.name);
+  const email = singleLine(body.email);
+  const phone = singleLine(body.phone);
   const message = String(body.message || "").trim();
   const honeypot = String(body.website || "").trim();
 
@@ -130,7 +134,9 @@ app.post("/api/contact", contactLimiter, async (req, res) => {
     await transporter.sendMail({
       from: MAIL_FROM,
       to: MAIL_TO,
-      replyTo: `${name} <${email}>`,
+      // Als Objekt statt "Name <adresse>": Kommas oder Doppelpunkte im Namen
+      // ("Müller, Hans") werden so nicht als weitere Adressen gelesen.
+      replyTo: { name, address: email },
       subject: `Kontaktformular: Anfrage von ${name}`,
       text: textBody,
       html: htmlBody

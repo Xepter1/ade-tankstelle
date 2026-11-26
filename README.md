@@ -42,18 +42,23 @@ docker compose up -d --build
 
 Stoppen: `docker compose down` · Logs: `docker compose logs -f`
 
-> Die Images basieren auf `node:20-alpine` und `nginx:1.27-alpine` und bauen direkt für arm64 auf dem Pi.
+> Die Images basieren auf `node:24-alpine` und `nginx:stable-alpine` und bauen direkt für arm64 auf dem Pi.
 
 ## Deployment über Portainer (Git-Stack)
 
-1. **Portainer → Stacks → Add stack → Repository**.
-2. Repository-URL eintragen, Branch `main`, Compose-Pfad `docker-compose.yml`.
+1. **Portainer → Stacks → Add stack**, Name z. B. `tankstelle`, Build method **Repository**.
+2. Repository-URL `https://github.com/Xepter1/ade-tankstelle`, Reference `refs/heads/main`,
+   Compose path `docker-compose.yml`. Authentication bleibt aus, solange das Repo öffentlich ist
+   (bei einem privaten Repo: GitHub-Token mit „Contents: Read-only“).
 3. Unter **Environment variables** die SMTP-Werte setzen (Namen wie in `.env.example`):
    `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `MAIL_TO`
-   (optional `WEB_PORT`, Standard 8080).
-4. **Deploy the stack** – Portainer klont das Repo und baut beide Images auf dem Pi.
+   (optional `WEB_PORT`, Standard 8080). Ohne SMTP-Werte läuft die Seite auch, nur ohne Formular.
+4. **Deploy the stack** – Portainer klont das Repo und baut beide Images auf dem Pi
+   (Container `tankstelle-web` und `tankstelle-api`, der erste Build dauert ein paar Minuten).
+5. Prüfen: `http://<pi-ip>:8080` und `http://<pi-ip>:8080/api/health`.
 
-Updates später: Code pushen, dann in Portainer **„Pull and redeploy"** (oder Auto-Update/Webhook aktivieren).
+Updates später: Code auf `main` pushen, dann in Portainer **„Pull and redeploy"**. „Re-pull image“ ist nicht nötig,
+die Images werden auf dem Pi gebaut.
 
 ## Konfiguration
 
@@ -66,14 +71,13 @@ Test: `curl http://<pi-ip>:8080/api/health` → `{"status":"ok","mail":true}` (`
 **Wichtig:** Das Formular überträgt persönliche Daten – die Seite muss deshalb per **HTTPS** erreichbar sein (z. B. über den Reverse-Proxy auf dem Pi). Die Datenschutzerklärung geht davon aus.
 
 ### Port ändern
-In `docker-compose.yml` unter `web` → `ports` den Host-Port `8080` anpassen. Läuft auf dem Pi schon ein Reverse-Proxy (Traefik/Caddy/NPM) für HTTPS, einfach dort die Domain `tankstelle-stettner.de` auf diesen Container zeigen lassen.
+Den Host-Port setzt die Stack-Variable `WEB_PORT` (Standard `8080`). Für HTTPS die Domain im Reverse-Proxy
+oder Cloudflare-Tunnel des Pi auf `http://<pi-ip>:8080` zeigen lassen.
 
-## Noch zu ergänzen (Platzhalter im Code)
+## Noch zu ergänzen
 
 - **Zahlungs-Logos:** In `web/public/assets/payment/` liegen saubere SVG-Platzhalter. Für die offiziellen Marken-Logos (Visa, Mastercard, girocard, Apple Pay …) einfach die gleichnamigen SVG/PNG-Dateien ersetzen – Markenrichtlinien der Anbieter beachten.
-- **Luftbilder:** `web/public/assets/images/luftbild.svg` durch echte Luftaufnahme(n) ersetzen (z. B. `luftbild.jpg`, dann Pfad in `index.html` anpassen).
-- **Transponder-PDF:** Datei `transponder-antrag.pdf` in `web/public/downloads/` ablegen.
-- **Logo:** `web/public/assets/logo.svg` ist ein gesetztes Wort-/Bildmarken-Logo; bei vorhandenem Original-Logo dort austauschen.
+- **Rechtstexte:** Impressum und Datenschutzerklärung vor dem Live-Gang vom Inhaber oder einer Fachperson prüfen lassen.
 
 ## Hinweise zum Datenschutz
 

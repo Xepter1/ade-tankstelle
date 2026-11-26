@@ -1,14 +1,28 @@
+# Stack für den Raspberry Pi (Portainer → Stacks → Add stack → Repository)
+#   Repository URL:  https://github.com/Xepter1/ade-tankstelle
+#   Reference:       refs/heads/main
+#   Compose path:    docker-compose.yml
+#
+# Portainer baut beide Images direkt auf dem Pi (arm64), es wird nichts aus
+# einer Registry gezogen. Updates: Code pushen, dann "Pull and redeploy".
 services:
   web:
     build: ./web
     # Lokal bauen statt aus Registry pullen (Portainer "Pull and redeploy")
     pull_policy: build
+    container_name: tankstelle-web
     restart: unless-stopped
     ports:
       # Host-Port (in Portainer/.env via WEB_PORT überschreibbar), Standard 8080
       - "${WEB_PORT:-8080}:80"
     depends_on:
       - api
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     logging: &logging
       driver: json-file
       options:
@@ -20,7 +34,10 @@ services:
   api:
     build: ./api
     pull_policy: build
+    container_name: tankstelle-api
     restart: unless-stopped
+    # Kleiner Init-Prozess: Container stoppt sofort sauber statt nach 10 s.
+    init: true
     # Werte kommen aus den Portainer-"Environment variables" des Stacks
     # bzw. lokal aus einer .env-Datei im selben Verzeichnis.
     environment:
@@ -34,4 +51,10 @@ services:
     expose:
       - "3000"
     # Kein Host-Port nötig: nur nginx (web) spricht intern mit der API.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     logging: *logging

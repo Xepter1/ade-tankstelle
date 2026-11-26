@@ -1,5 +1,6 @@
 # Statische Website – nginx (arm64-kompatibel für Raspberry Pi 5)
-FROM nginx:1.27-alpine
+# "stable" = aktuelle stabile nginx-Version mit Sicherheits-Updates
+FROM nginx:stable-alpine
 
 # Eigene Server-Konfiguration
 RUN rm /etc/nginx/conf.d/default.conf
