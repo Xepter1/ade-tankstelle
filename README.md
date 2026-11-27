@@ -1,40 +1,32 @@
 # Tankstelle Stettner – Website
 
 Website für die **Tankstelle Stettner**, Sterneck 4, 84428 Buchbach.
-Aufgebaut als schlanke statische Seite (nginx) + kleines Node-Backend für das Kontaktformular, paketiert in Docker – ideal für den Betrieb auf einem Raspberry Pi 5.
+Aufgebaut als schlanke statische Seite (nginx), paketiert in Docker – ideal für den Betrieb auf einem Raspberry Pi 5.
 
 ## Aufbau
 
 ```
 .
-├── docker-compose.yml      # orchestriert beide Container
-├── .env.example            # Vorlage für SMTP-Zugangsdaten  → nach .env kopieren
-├── web/                    # statische Website (nginx)
-│   ├── Dockerfile
-│   ├── nginx.conf          # serviert Seite + Reverse-Proxy /api/ → api:3000
-│   └── public/             # alle Inhalte: HTML, CSS, JS, Assets
-│       ├── index.html              # Onepager: alle Sektionen inkl. Über uns, Dokumente, Kontakt
-│       ├── impressum.html
-│       ├── datenschutz.html
-│       ├── css/ js/ assets/ downloads/
-└── api/                    # Kontaktformular-Backend (Node + nodemailer)
+├── docker-compose.yml      # ein Container: tankstelle-web
+└── web/                    # statische Website (nginx)
     ├── Dockerfile
-    ├── server.js
-    └── package.json
+    ├── nginx.conf          # serviert die Seite, Weiterleitungen, Sicherheits-Header
+    └── public/             # alle Inhalte: HTML, CSS, JS, Assets
+        ├── index.html              # Onepager: alle Sektionen inkl. Über uns, Dokumente, Kontakt
+        ├── impressum.html
+        ├── datenschutz.html
+        ├── css/ js/ assets/ downloads/
 ```
 
 ## Inhalte der Seite
 
-Eine durchgehende Startseite (Onepager) mit: Hero · Kraftstoffe · Preis-Link zu clever-tanken · Zahlungsmethoden · Serviceleistungen · Über uns (Geschichte + Bildergalerie) · Dokumente/Transponder (Downloads) · Kontakt (Formular + Google-Maps-Einbindung). Dazu **Impressum** und **Datenschutzerklärung** als eigene Seiten, plus Cookie-Hinweis. Die früheren Unterseiten `/ueber-uns`, `/dokumente`, `/kontakt` leiten per 301 auf die Abschnitte um.
+Eine durchgehende Startseite (Onepager) mit: Hero · Kraftstoffe · Preis-Link zu clever-tanken · Zahlungsmethoden · Serviceleistungen · Über uns (Geschichte + Bildergalerie) · Dokumente/Transponder (Downloads) · Kontakt (E-Mail, Telefon, Google-Maps-Einbindung). Dazu **Impressum** und **Datenschutzerklärung** als eigene Seiten, plus Cookie-Hinweis. Die früheren Unterseiten `/ueber-uns`, `/dokumente`, `/kontakt` leiten per 301 auf die Abschnitte um.
+
+Kontakt läuft ohne Formular: Der Knopf „E-Mail schreiben“ öffnet das E-Mail-Programm des Besuchers mit info@tankstelle-stettner.de als Empfänger, daneben stehen Telefonnummer und Adresse. Die Seite braucht deshalb keine Zugangsdaten und keine Umgebungsvariablen.
 
 ## Schnellstart (auf dem Raspberry Pi 5)
 
 ```bash
-# 1. SMTP-Zugangsdaten hinterlegen
-cp .env.example .env
-nano .env          # echte Werte des Mailpostfachs eintragen
-
-# 2. Bauen & starten
 docker compose up -d --build
 
 # Seite läuft danach auf:  http://<pi-ip>:8080
@@ -42,7 +34,7 @@ docker compose up -d --build
 
 Stoppen: `docker compose down` · Logs: `docker compose logs -f`
 
-> Die Images basieren auf `node:24-alpine` und `nginx:stable-alpine` und bauen direkt für arm64 auf dem Pi.
+> Das Image basiert auf `nginx:stable-alpine` und baut direkt für arm64 auf dem Pi.
 
 ## Deployment über Portainer (Git-Stack)
 
@@ -50,27 +42,14 @@ Stoppen: `docker compose down` · Logs: `docker compose logs -f`
 2. Repository-URL `https://github.com/Xepter1/ade-tankstelle`, Reference `refs/heads/main`,
    Compose path `docker-compose.yml`. Authentication bleibt aus, solange das Repo öffentlich ist
    (bei einem privaten Repo: GitHub-Token mit „Contents: Read-only“).
-3. Unter **Environment variables** die SMTP-Werte setzen (Namen wie in `.env.example`):
-   `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `MAIL_TO`
-   (optional `WEB_PORT`, Standard 8080). Ohne SMTP-Werte läuft die Seite auch, nur ohne Formular.
-4. **Deploy the stack** – Portainer klont das Repo und baut beide Images auf dem Pi
-   (Container `tankstelle-web` und `tankstelle-api`, der erste Build dauert ein paar Minuten).
-5. Prüfen: `http://<pi-ip>:8080` und `http://<pi-ip>:8080/api/health`.
+3. Environment variables: keine nötig (optional `WEB_PORT`, Standard 8080).
+4. **Deploy the stack** – Portainer klont das Repo und baut das Image auf dem Pi (Container `tankstelle-web`).
+5. Prüfen: `http://<pi-ip>:8080`.
 
 Updates später: Code auf `main` pushen, dann in Portainer **„Pull and redeploy"**. „Re-pull image“ ist nicht nötig,
-die Images werden auf dem Pi gebaut.
+das Image wird auf dem Pi gebaut.
 
-## Konfiguration
-
-### Kontaktformular (Pflicht für den Mailversand)
-Trage in `.env` die Zugangsdaten des Postfachs ein (Vorlage: `.env.example`):
-`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `MAIL_TO`.
-Das Formular erscheint auf der Website erst, wenn sich die API erfolgreich am SMTP-Server angemeldet hat. Ohne gültige SMTP-Daten sieht man stattdessen die Buttons „E-Mail schreiben“ und Telefon – die Seite bleibt also nie mit einem kaputten Formular online.
-Test: `curl http://<pi-ip>:8080/api/health` → `{"status":"ok","mail":true}` (`mail:false` = SMTP-Daten fehlen/falsch, siehe `docker compose logs api`).
-
-**Wichtig:** Das Formular überträgt persönliche Daten – die Seite muss deshalb per **HTTPS** erreichbar sein (z. B. über den Reverse-Proxy auf dem Pi). Die Datenschutzerklärung geht davon aus.
-
-### Port ändern
+### Port und HTTPS
 Den Host-Port setzt die Stack-Variable `WEB_PORT` (Standard `8080`). Für HTTPS die Domain im Reverse-Proxy
 oder Cloudflare-Tunnel des Pi auf `http://<pi-ip>:8080` zeigen lassen.
 
@@ -81,7 +60,7 @@ oder Cloudflare-Tunnel des Pi auf `http://<pi-ip>:8080` zeigen lassen.
 
 ## Hinweise zum Datenschutz
 
-- Es werden **keine externen Schriftarten** geladen (System-Fonts) – keine Verbindung zu Google Fonts.
+- Schriften liegen auf dem eigenen Server – keine Verbindung zu Google Fonts.
 - **Google Maps** lädt erst nach ausdrücklicher Einwilligung (Klick auf „Karte laden"). Erst dann wird eine Verbindung zu Google aufgebaut.
 - Nur technisch notwendige Cookies; ein Hinweis-Banner informiert darüber.
 - Diese Texte sind eine sorgfältige Vorlage, ersetzen aber **keine Rechtsberatung**. Vor dem Live-Gang idealerweise vom Inhaber/einem Fachkundigen prüfen lassen.

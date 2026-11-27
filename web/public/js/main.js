@@ -3,8 +3,6 @@
    - Mobile-Navigation
    - Cookie-Hinweis (nur technisch notwendige Cookies)
    - Google-Maps-Consent (Opt-in, IP geht erst nach Klick an Google)
-   - Kontaktformular (POST an /api/contact; nur sichtbar, wenn die API
-     meldet, dass der Mailversand eingerichtet ist – sonst E-Mail/Telefon)
    ========================================================= */
 (function () {
   "use strict";
@@ -75,79 +73,6 @@
         try { localStorage.setItem(MAP_KEY, "1"); } catch (e) {}
       }
       loadMap();
-    });
-  }
-
-  /* ---------- Kontaktformular ---------- */
-  var form = document.getElementById("contactForm");
-  var fallback = document.getElementById("contactFallback");
-  var status = document.getElementById("formStatus");
-  var submitBtn = document.getElementById("cf-submit");
-
-  function setStatus(msg, type) {
-    if (!status) return;
-    status.textContent = msg;
-    status.className = "form-status" + (type ? " " + type : "");
-  }
-
-  // Formular erst einblenden, wenn der Server den Mailversand bestätigt.
-  // Ohne API (z. B. lokale Vorschau) bleibt der E-Mail/Telefon-Block stehen.
-  if (form && window.fetch) {
-    fetch("/api/health", { cache: "no-store" })
-      .then(function (res) { return res.ok ? res.json() : null; })
-      .then(function (data) {
-        if (data && data.mail) {
-          form.hidden = false;
-          if (fallback) fallback.hidden = true;
-        }
-      })
-      .catch(function () {});
-  }
-
-  if (form) {
-    form.addEventListener("submit", function (e) {
-      e.preventDefault();
-
-      if (!form.checkValidity()) {
-        setStatus("Bitte füllen Sie alle Pflichtfelder korrekt aus.", "err");
-        form.reportValidity();
-        return;
-      }
-
-      var f = form.elements;
-      var payload = {
-        name: f["name"].value.trim(),
-        email: f["email"].value.trim(),
-        phone: f["phone"].value.trim(),
-        message: f["message"].value.trim(),
-        website: f["website"].value.trim() // Honeypot
-      };
-
-      submitBtn.disabled = true;
-      setStatus("Nachricht wird gesendet …", "");
-
-      fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      })
-        .then(function (res) {
-          return res.json().then(function (data) { return { ok: res.ok, data: data }; });
-        })
-        .then(function (r) {
-          if (r.ok && r.data && r.data.success) {
-            setStatus("Vielen Dank! Ihre Nachricht wurde gesendet. Wir melden uns zeitnah.", "ok");
-            form.reset();
-          } else {
-            setStatus((r.data && r.data.error) || "Senden fehlgeschlagen. Bitte versuchen Sie es später erneut oder rufen Sie uns an.", "err");
-          }
-        })
-        .catch(function () {
-          setStatus("Verbindung fehlgeschlagen. Bitte versuchen Sie es später erneut oder rufen Sie uns unter 08086 / 8469 an.", "err");
-        })
-        .finally(function () {
-          submitBtn.disabled = false;
-        });
     });
   }
 
