@@ -478,7 +478,17 @@ h3 { font-size: 1.3rem; font-weight: 700; letter-spacing: -.01em; }
   .main-nav ul { flex-direction: column; align-items: stretch; padding: 12px; gap: 2px; }
   .main-nav a, .has-hero .site-header:not(.scrolled) .main-nav a { padding: .85em 1em; color: var(--ink); }
   .main-nav .nav-cta { box-shadow: none; }
-  .hero { min-height: 90vh; min-height: 90dvh; }
+  /* Titelbild auf dem Handy ganz zeigen statt nur einen schmalen Streifen:
+     Foto oben im vollen Seitenverhältnis, Text darunter auf dunklem Grund. */
+  .hero { min-height: 0; display: block; background: var(--dark); }
+  .hero-media { position: relative; inset: auto; z-index: 0; aspect-ratio: 4 / 3; }
+  .hero-media img { object-position: center; }
+  .hero-media::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(8,8,10,.6) 0%, transparent 32%, transparent 62%, var(--dark) 100%);
+  }
+  .hero-overlay, .hero-scroll { display: none; }
+  .hero-inner { padding-top: 4px; padding-bottom: 48px; }
   .hero-actions .btn { flex: 1 1 auto; justify-content: center; }
 }
 
